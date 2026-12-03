@@ -30,7 +30,7 @@ class SampleEngine {
     }));
   }
   volume(track,value){this.track[track]=value;if(this.out)this.out[track].gain.setTargetAtTime(value,this.context.currentTime,.015);}
-  play(id,track,when){if(!this.ready)return;const buffer=this.buffers.get(id);if(!buffer)return;const ctx=this.context;const node=ctx.createBufferSource();node.buffer=buffer;node.connect(this.out[track]);this.voices.add(node);node.onended=()=>{this.voices.delete(node);node.disconnect();};node.start(Math.max(ctx.currentTime,when??ctx.currentTime));}
+  play(id,track,when,duration=0,volume=1){if(!this.ready)return;const buffer=this.buffers.get(id);if(!buffer)return;const ctx=this.context;const node=ctx.createBufferSource();node.buffer=buffer;const gain=ctx.createGain(),at=Math.max(ctx.currentTime,when??ctx.currentTime);gain.gain.setValueAtTime(Math.max(0,Math.min(1,volume)),at);node.connect(gain);gain.connect(this.out[track]);this.voices.add(node);node.onended=()=>{this.voices.delete(node);node.disconnect();gain.disconnect();};node.start(at);if(duration>0&&duration<buffer.duration){const end=at+duration;gain.gain.setValueAtTime(volume,Math.max(at,end-.025));gain.gain.linearRampToValueAtTime(0,end);node.stop(end);}}
   stopAll(){for(const node of this.voices){try{node.stop();}catch(e){}}this.voices.clear();}
 }
 window.SampleEngine=SampleEngine;

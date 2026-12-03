@@ -28,7 +28,7 @@ function renderScoreTrack(track){
   const cells=document.createElement('div');cells.className='jeonggan-cells';
   for(let j=0;j<count;j++,s++){
    const at=s,note=state[track].get(at),el=document.createElement('button');el.type='button';el.className='score-cell';el.dataset.scoreStep=at;el.dataset.track=track;
-   if(note){el.classList.add('has-note');el.dataset.level=note.level;const label=document.createElement('span');label.className='score-symbol';label.textContent=scoreName(note.id,track);el.append(label);if(track==='melody'&&note.technique&&note.technique!=='basic'){const mark=document.createElement('small');mark.textContent=TECHNIQUES[note.technique].mark;el.append(mark);}}
+   if(note){el.classList.add('has-note');el.dataset.level=note.level;const label=document.createElement('span');label.className='score-symbol';label.textContent=scoreName(note.id,track);el.append(label);if(track==='melody'&&note.technique&&note.technique!=='basic'){const mark=document.createElement('small');mark.textContent=TECHNIQUES[note.technique].mark;el.append(mark);}if(track==='melody'&&note.duration){const len=document.createElement('small');len.textContent=note.duration+'소박';el.append(len);}}
    else el.textContent='·';
    if(track==='drums'&&pattern()[at]?.includes('!'))el.classList.add('score-accent');
    const sel=scoreCursor?.track===track&&scoreCursor?.step===at;if(sel)el.classList.add('score-selected');
@@ -52,6 +52,6 @@ function scoreView(){const v=$('score-view').value;$('score-content').hidden=v==
 function renderScore(){if(scoreCursor?.step>=steps())scoreCursor=null;$('score-meter').textContent=current[1]+' · '+current[2].length+'정간';renderScoreTrack('melody');renderScoreTrack('drums');renderScorePicker();renderPitchTable();scoreView();}
 function initScore(){
  $('score-view').onchange=scoreView;$('score-direction').onchange=draw;$('score-label').onchange=()=>{refreshEditor(true);draw();};$('score-reference').onchange=()=>{refreshEditor(true);draw();};
- $('score-apply').onclick=()=>{if(!scoreCursor)return;const {track,step:s}=scoreCursor,id=$('score-pick').value;const old=state[track].get(s);if(!id)return;if(playing||starting)halt(false);const note=old?.id===id?old:{id,level:$('level').value,...(track==='melody'?{technique:'basic'}:{})};state[track].set(s,note);if(track==='melody')selectMelody(s);draw();preview(id,track,note.level,note.technique||'basic');};
- $('score-remove').onclick=()=>{if(!scoreCursor)return;const {track,step:s}=scoreCursor;if(playing||starting)halt(false);state[track].delete(s);if(track==='melody')resetSelection();draw();};
+ $('score-apply').onclick=()=>{if(!scoreCursor)return;const {track,step:s}=scoreCursor,id=$('score-pick').value;const old=state[track].get(s);if(!id)return;if(playing||starting)halt();const note=old?.id===id?old:{id,level:$('level').value,...(track==='melody'?{technique:'basic'}:{})};state[track].set(s,note);if(track==='melody')selectMelody(s);draw();preview(id,track,note.level,note.technique||'basic');};
+ $('score-remove').onclick=()=>{if(!scoreCursor)return;const {track,step:s}=scoreCursor;if(playing||starting)halt();state[track].delete(s);if(track==='melody')resetSelection();draw();};
 }
