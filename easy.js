@@ -18,7 +18,7 @@ function easyButton(label,desc,active,fn,disabled=false){const b=document.create
 function easyChangeRhythm(id){
  if(current[0]===id)return;const p=JANGDAN_PRESETS.find(p=>p[0]===id);if(!p)return;syncClip();
  const clip=clips[activeClip],newSize=clipSteps(p);
- if([...clip.notes.values()].some(map=>[...map.keys()].some(step=>step>=newSize))){
+ if([...clip.notes.entries()].some(([id,map])=>id!==activeTracks.drums&&[...map.keys()].some(step=>step>=newSize))){
   $('easy-rhythm-warning').textContent='이 장단으로 바꾸면 일부 음이 잘립니다. 기존 음을 보호하기 위해 변경하지 않았어요. + 구간 추가 또는 전문 모드를 이용하세요.';return;
  }
  if(state.drums.size&&!confirm('현재 구간의 선택된 장구 반주를 새 장단의 기본형으로 바꿀까요? 다른 트랙과 선율은 그대로 유지됩니다.'))return;
