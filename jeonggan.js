@@ -51,7 +51,7 @@ function renderPitchTable(){const body=$('pitch-table');body.replaceChildren();f
 function scoreView(){const v=$('score-view').value;$('score-content').hidden=v==='grid';for(const id of ['melody-grid-heading','melody-grid-wrap','drum-grid-heading','drum-grid-wrap'])$(id).hidden=v==='score';}
 function renderScore(){if(scoreCursor?.step>=steps())scoreCursor=null;$('score-meter').textContent=current[1]+' · '+current[2].length+'정간';renderScoreTrack('melody');renderScoreTrack('drums');renderScorePicker();renderPitchTable();scoreView();}
 function initScore(){
- $('score-view').onchange=scoreView;$('score-direction').onchange=draw;$('score-label').onchange=()=>{refreshEditor(true);draw();};$('score-reference').onchange=()=>{refreshEditor(true);draw();};
+ $('score-view').onchange=()=>{scoreView();saveDraft();};$('score-direction').onchange=draw;$('score-label').onchange=()=>{refreshEditor(true);draw();};$('score-reference').onchange=()=>{refreshEditor(true);draw();};
  $('score-apply').onclick=()=>{if(!scoreCursor)return;const {track,step:s}=scoreCursor,id=$('score-pick').value;const old=state[track].get(s);if(!id)return;if(playing||starting)halt();const note=old?.id===id?old:{id,level:$('level').value,...(track==='melody'?{technique:'basic'}:{})};state[track].set(s,note);if(track==='melody'){if(![6,7,8,9,10].includes(Number(id.slice(1))))$('range').value='12';selectMelody(s);}draw();preview(id,track,note.level,note.technique||'basic');};
  $('score-remove').onclick=()=>{if(!scoreCursor)return;const {track,step:s}=scoreCursor;if(playing||starting)halt();state[track].delete(s);if(track==='melody')resetSelection();draw();};
 }

@@ -1,4 +1,4 @@
-// v0.8, arrangement and multi-track editing
+// v0.9, persistent projects and export
 const $=id=>document.getElementById(id);
 const engine=new SampleEngine();
 const levels={strong:'강',medium:'중',soft:'약'};
@@ -26,7 +26,7 @@ function refreshEditor(reset=false){
 function selectMelody(s){selectedStep=s;scoreCursor={track:'melody',step:s};refreshEditor(true);}
 function resetSelection(){selectedStep=null;refreshEditor(true);}
 function installOrnaments(bank){const map=validateOrnaments(bank);halt();engine.setExtras(map);ornamentMap=map;
- syncClip();for(const map of (projectReady?clips.flatMap(clip=>tracks.filter(t=>t.kind==='melody').map(t=>clip.notes.get(t.id))):[state.melody]))for(const [s,n] of map)if(!canUse(n.id,n.level,n.technique||'basic'))map.set(s,{...n,technique:'basic'});
+ // Retain saved techniques even if a replacement sample library is incomplete.
  $('ornament-count').textContent='주법 음원 '+map.size+'개 연결';$('ornament-help').textContent='각 음을 선택해 강약과 주법을 적용하세요. 실제 녹음 길이는 그대로이며 짧은 간격에서는 소리가 겹칠 수 있습니다.';refreshEditor(true);draw();}
 async function loadOrnaments(){const v=++ornamentLoad;try{const r=await fetch('./sigimsae-bank.json',{cache:'no-cache'});if(!r.ok)throw Error('아직 게시되지 않음');const bank=await r.json();if(v===ornamentLoad)installOrnaments(bank);}catch(e){if(v===ornamentLoad&&!ornamentMap.size){$('ornament-count').textContent='기본음 모드';$('ornament-help').textContent='시김새 파일을 불러오면 추가 주법이 활성화됩니다. 저장된 주법은 유지하고, 해당 음원이 없으면 기본음으로 재생합니다.';refreshEditor(true);}}finally{if(v===ornamentLoad){ornamentLoading=false;controls();}}}
 
@@ -57,7 +57,7 @@ function install(bank){halt();engine.setBank(bank);bankReady=true;for(const s of
 let loadVersion=0;
 $('bank-file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;const v=++loadVersion;try{const bank=JSON.parse(await file.text());if(v===loadVersion)install(bank);}catch(err){$('bank-state').textContent='음원 불러오기 실패';$('bank-help').textContent=err.message;}finally{e.target.value='';}});
 async function loadHosted(){const v=++loadVersion;try{const r=await fetch('./sound-bank.json',{cache:'no-cache'});if(!r.ok)throw Error('미게시');const bank=await r.json();if(v===loadVersion)install(bank);}catch(e){if(v===loadVersion&&!bankReady){$('bank-state').textContent='음원 파일 업로드 필요';$('bank-help').textContent='sound-bank.json을 직접 불러올 수 있습니다.';message('격자 편집 가능 · 음원 미연결');}}}
-$('play').onclick=toggle;$('stop').onclick=()=>halt();$('clear').onclick=()=>{halt();state.melody.clear();state.drums.clear();scoreCursor=null;resetSelection();draw();};$('example').onclick=()=>{halt();example();draw();};$('range').onchange=draw;$('bpm').onchange=()=>{$('bpm').value=bpm();showTempo();drawArrangement();};$('bpm').oninput=()=>{if(playing||starting)halt();showTempo();drawArrangement();};$('mel-volume').oninput=e=>engine.volume('melody',Number(e.target.value)/100);$('drum-volume').oninput=e=>engine.volume('drums',Number(e.target.value)/100);
+$('play').onclick=toggle;$('stop').onclick=()=>halt();$('clear').onclick=()=>{halt();state.melody.clear();state.drums.clear();scoreCursor=null;resetSelection();draw();};$('example').onclick=()=>{halt();example();draw();};$('range').onchange=draw;$('bpm').onchange=()=>{$('bpm').value=bpm();showTempo();drawArrangement();};$('bpm').oninput=()=>{if(playing||starting)halt();showTempo();drawArrangement();};$('mel-volume').oninput=e=>{engine.volume('melody',Number(e.target.value)/100);saveDraft();};$('drum-volume').oninput=e=>{engine.volume('drums',Number(e.target.value)/100);saveDraft();};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&(playing||starting))halt();});
 for(const p of JANGDAN_PRESETS)$('jangdan-select').append(new Option(p[1],p[0]));
 $('jangdan-select').onchange=e=>setJangdan(e.target.value);
@@ -75,4 +75,4 @@ $('note-delete').onclick=()=>{if(selectedStep===null)return;if(playing||starting
 $('note-compare').onclick=()=>{const n=selectedNote();if(n){if(playing||starting)halt();preview(n.id,'melody',$('note-level').value,'basic');}};
 $('note-preview').onclick=()=>{const n=selectedNote();if(n){if(playing||starting)halt();preview(n.id,'melody',$('note-level').value,$('note-tech').value);}};
 $('ornament-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const v=++ornamentLoad;ornamentLoading=true;controls();try{const bank=JSON.parse(await f.text());if(v===ornamentLoad)installOrnaments(bank);}catch(err){$('ornament-help').textContent='불러오기 실패: '+err.message;}finally{if(v===ornamentLoad){ornamentLoading=false;controls();}e.target.value='';}};
-initScore();setJangdan('gutgeori',true);example();initArrangement();draw();controls();loadHosted();loadOrnaments();
+initScore();initProject();initExports();setJangdan('gutgeori',true);example();initArrangement();draw();controls();loadHosted();loadOrnaments();
