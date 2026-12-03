@@ -358,7 +358,7 @@ function initGuide(){
  const root=$('demo-list');for(const demo of DEMOS){const card=document.createElement('article');card.className='demo-card';const cap=document.createElement('small');cap.textContent=demo.subtitle;const title=document.createElement('h4');title.textContent=demo.title;const desc=document.createElement('p');desc.textContent=demo.desc;const btn=document.createElement('button');btn.type='button';btn.textContent='예제곡 열기';btn.onclick=()=>openDemo(demo.id);card.append(cap,title,desc,btn);root.append(card);}
  $('guide-prev').onclick=()=>{guideIndex=Math.max(0,guideIndex-1);drawGuide();};$('guide-next').onclick=()=>{guideIndex=(guideIndex+1)%GUIDE_STEPS.length;drawGuide();};$('guide-go').onclick=()=>showTab(GUIDE_STEPS[guideIndex][2]);
  $('open-guide').onclick=()=>showTab('guide');$('welcome-guide').onclick=()=>{showTab('guide');dismissWelcome();};$('welcome-close').onclick=dismissWelcome;
- $('new-project').onclick=()=>{if(!confirm('빈 프로젝트를 만들까요? 현재 곡은 실행 취소로 복원할 수 있습니다.'))return;saveDraft();applySnapshot(freshProject());saveDraft();showTab('compose');message('새 프로젝트 · 빈 격자에서 시작');};
+ $('new-project').onclick=()=>{if(!confirm('빈 프로젝트를 만들까요? 현재 곡은 실행 취소로 복원할 수 있습니다.'))return;saveDraft();const obj=freshProject();if(easyReady&&studioMode==='easy'){const p=JANGDAN_PRESETS.find(p=>p[0]==='gutgeori');obj.clips[0].notes[1][1]=p[6].split(' ').flatMap((t,s)=>t==='.'?[]:[[s,{id:'j'+t[0],level:t.includes('!')?'strong':'medium'}]]);}applySnapshot(obj);saveDraft();showTab('compose');message(easyReady&&studioMode==='easy'?'새 프로젝트 · 장구 반주 위에 선율을 놓아 보세요.':'새 프로젝트 · 빈 격자에서 시작');};
  try{$('welcome-panel').hidden=localStorage.getItem('jeonggan-welcome-v1')==='seen';}catch(e){}
  drawGuide();
 }
