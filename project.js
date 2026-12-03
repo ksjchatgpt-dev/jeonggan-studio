@@ -4,7 +4,7 @@ let past=[],future=[],lastSnapshot=null,lastKey='',restoringProject=false,storag
 const HISTORY_LIMIT=60;
 function snapshot(){
  syncClip();
- return {format:'jeonggan-studio',version:2,title:$('project-title').value.trim().slice(0,80)||'나의 국악 곡',tracks:tracks.map(t=>({...t})),clips:clips.map(c=>({id:c.id,preset:c.preset[0],variant:c.variant,tempo:c.tempo,notes:[...c.notes].map(([id,map])=>[id,[...map].sort((a,b)=>a[0]-b[0]).map(([s,n])=>[s,{...n}])])})),activeClip,activeTracks:{...activeTracks},nextClip,nextTrack,mix:{melody:Number($('mel-volume').value)/100,drums:Number($('drum-volume').value)/100},view:{reference:$('score-reference').value,label:$('score-label').value,direction:$('score-direction').value,mode:$('score-view').value,range:$('range').value}};
+ return {format:'jeonggan-studio',version:2,title:$('project-title').value.trim().slice(0,80)||'나의 국악 곡',tracks:tracks.map(t=>({...t})),clips:clips.map(c=>({id:c.id,preset:c.preset[0],variant:c.variant,tempo:c.tempo,notes:[...c.notes].map(([id,map])=>[id,[...map].sort((a,b)=>a[0]-b[0]).map(([s,n])=>[s,n.id.startsWith('g')?{id:n.id,level:n.level,technique:n.technique||'basic',duration:n.duration||0}:{id:n.id,level:n.level}])])})),activeClip,activeTracks:{...activeTracks},nextClip,nextTrack,mix:{melody:Number($('mel-volume').value)/100,drums:Number($('drum-volume').value)/100},view:{reference:$('score-reference').value,label:$('score-label').value,direction:$('score-direction').value,mode:$('score-view').value,range:$('range').value}};
 }
 function historyKey(obj){return JSON.stringify([obj.title,obj.tracks,obj.clips,obj.mix]);}
 function historyControls(){$('undo').disabled=!past.length;$('redo').disabled=!future.length;}

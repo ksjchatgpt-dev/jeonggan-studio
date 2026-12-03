@@ -75,4 +75,4 @@ $('note-delete').onclick=()=>{if(selectedStep===null)return;if(playing||starting
 $('note-compare').onclick=()=>{const n=selectedNote();if(n){if(playing||starting)halt();preview(n.id,'melody',$('note-level').value,'basic');}};
 $('note-preview').onclick=()=>{const n=selectedNote();if(n){if(playing||starting)halt();preview(n.id,'melody',$('note-level').value,$('note-tech').value);}};
 $('ornament-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const v=++ornamentLoad;ornamentLoading=true;controls();try{const bank=JSON.parse(await f.text());if(v===ornamentLoad)installOrnaments(bank);}catch(err){$('ornament-help').textContent='불러오기 실패: '+err.message;}finally{if(v===ornamentLoad){ornamentLoading=false;controls();}e.target.value='';}};
-initScore();initProject();initExports();setJangdan('gutgeori',true);example();initArrangement();draw();controls();loadHosted();loadOrnaments();
+initScore();initProject();initExports();setJangdan('gutgeori',true);example();initArrangement();initGuide();draw();controls();loadHosted();loadOrnaments();if(new URLSearchParams(location.search).get('guide')==='1')showTab('guide');
