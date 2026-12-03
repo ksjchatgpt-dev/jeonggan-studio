@@ -1,14 +1,30 @@
-// v0.1: visual input only. Audio and verified jangdan patterns are intentionally deferred.
-const notes = ['南','林','仲','太','黃'];
-const percussion = ['덩','쿵','덕'];
-const state = { melody: new Map([[0,4],[2,3],[4,2],[6,1],[9,2],[10,3]]), drums: new Map() };
-function render(id, labels, values) {
-  const grid = document.getElementById(id); grid.replaceChildren();
-  const blank = document.createElement('span'); grid.append(blank);
-  for(let p=1;p<=4;p++){const head=document.createElement('div');head.className='beat';head.textContent=p+'박';grid.append(head);}
-  labels.forEach((label,row)=>{const pitch=document.createElement('span');pitch.className='pitch';pitch.textContent=label;grid.append(pitch);
-    for(let step=0;step<12;step++){const cell=document.createElement('button');cell.type='button';cell.className='cell'+(Math.floor(step/3)%2?' alt':'')+(step%3===0?' start':'')+(values.get(step)===row?' active':'');cell.setAttribute('aria-label',label+', '+(Math.floor(step/3)+1)+'박 '+(step%3+1)+'소박');cell.setAttribute('aria-pressed',String(values.get(step)===row));cell.addEventListener('click',()=>{if(values.get(step)===row) values.delete(step);else values.set(step,row);draw();const next=grid.querySelectorAll('button')[row*12+step];next.focus({preventScroll:true});});grid.append(cell);}
-  });
-}
-function draw(){render('grid',notes,state.melody);render('drums',percussion,state.drums);document.getElementById('count').textContent=(state.melody.size+state.drums.size)+'개 입력';}
-document.getElementById('clear').addEventListener('click',()=>{state.melody.clear();state.drums.clear();draw();});draw();
+// v0.4: editable 12-step grid with recorded samples and Web Audio scheduling.
+const $=id=>document.getElementById(id);
+const engine=new SampleEngine();
+const levels={strong:'강',medium:'중',soft:'약'};
+const pitches=[99.6,134.8,147.7,200,222.2,268.2,296.3,338,400,448.6,539.3,592.6];
+const percussion=[['j1','덩'],['j2','기덕'],['j3','쿵'],['j4','더러러러'],['j5','덕'],['j6','더']];
+const state={melody:new Map(),drums:new Map()};
+let playing=false,starting=false,runId=0,timer=null,step=0,nextTime=0,head=-1,bankReady=false;const visualTimers=new Set();
+function notes(){const indices=$('range').value==='12'?Array.from({length:12},(_,i)=>i+1):[6,7,8,9,10];return indices.reverse().map(n=>['g'+n,n+'번 줄',pitches[n-1]+' Hz (추정)']);}
+function example(){state.melody=new Map([[0,{id:'g6',level:'medium'}],[2,{id:'g7',level:'soft'}],[3,{id:'g8',level:'medium'}],[6,{id:'g9',level:'strong'}],[8,{id:'g8',level:'medium'}],[10,{id:'g7',level:'soft'}]]);state.drums=new Map([[0,{id:'j1',level:'strong'}],[3,{id:'j3',level:'medium'}],[6,{id:'j5',level:'medium'}],[9,{id:'j3',level:'soft'}]]);}
+function message(t){$('transport-status').textContent=t;}
+function controls(){$('play').disabled=!bankReady||starting;$('play').textContent=playing?'Ⅱ 일시정지':'▶ 재생';$('stop').disabled=!playing&&!starting;}
+async function preview(id,track,level){if(!bankReady||playing||starting)return;try{await engine.unlock();if(!playing&&!starting)engine.play(id+'-'+level,track);}catch(e){message('재생 오류: '+e.message);}}
+function paintHead(n){head=n;document.querySelectorAll('.cell.playhead,.beat.playhead').forEach(el=>el.classList.remove('playhead'));if(n>=0)document.querySelectorAll('.cell[data-step="'+n+'"],.beat[data-beat="'+Math.floor(n/3)+'"]').forEach(el=>el.classList.add('playhead'));}
+function render(id,labels,track){const values=state[track],grid=$(id);grid.replaceChildren(document.createElement('span'));for(let p=0;p<4;p++){const el=document.createElement('div');el.className='beat';el.dataset.beat=p;el.textContent=(p+1)+'박';grid.append(el);}
+labels.forEach(([key,label,desc])=>{const pitch=document.createElement('button');pitch.type='button';pitch.className='pitch';pitch.textContent=label;pitch.title=desc?desc+' · 미리듣기':'미리듣기';pitch.disabled=!bankReady;pitch.onclick=()=>preview(key,track,$('level').value);grid.append(pitch);
+for(let s=0;s<12;s++){const cell=document.createElement('button');cell.type='button';cell.className='cell'+(Math.floor(s/3)%2?' alt':'')+(s%3===0?' start':'');cell.dataset.step=s;cell.dataset.key=key;const val=values.get(s),selected=val?.id===key;if(selected){cell.classList.add('active');cell.dataset.level=val.level;}cell.setAttribute('aria-pressed',String(selected));cell.setAttribute('aria-label',label+', '+(Math.floor(s/3)+1)+'박 '+(s%3+1)+'소박'+(selected?', '+levels[val.level]:''));
+cell.onclick=()=>{const l=$('level').value;if(selected&&val.level===l)values.delete(s);else {values.set(s,{id:key,level:l});preview(key,track,l);}draw();const target=grid.querySelector('button[data-key="'+key+'"][data-step="'+s+'"]');target?.focus({preventScroll:true});};grid.append(cell);}});}
+function draw(){render('grid',notes(),'melody');render('drums',percussion,'drums');$('count').textContent=(state.melody.size+state.drums.size)+'개 입력';paintHead(head);}
+function bpm(){return Math.min(160,Math.max(40,Number($('bpm').value)||90));}
+function schedule(){if(!playing)return;const ctx=engine.context,now=ctx.currentTime;if(nextTime<now-.1){nextTime=now+.04;}while(nextTime<now+.12){const s=step,at=nextTime;for(const track of ['melody','drums']){const v=state[track].get(s);if(v)engine.play(v.id+'-'+v.level,track,at);}const t=setTimeout(()=>{visualTimers.delete(t);if(playing)paintHead(s);},Math.max(0,(at-now)*1000));visualTimers.add(t);step=(step+1)%12;nextTime+=60/bpm()/3;}}
+function halt(reset=true){runId++;starting=false;playing=false;clearInterval(timer);timer=null;for(const t of visualTimers)clearTimeout(t);visualTimers.clear();engine.stopAll();if(reset)step=0;paintHead(-1);controls();message(bankReady?(reset?'정지 · 준비 완료':'일시정지'):'음원 파일 필요');}
+async function toggle(){if(playing){halt(false);return;}if(!bankReady||starting)return;starting=true;const token=++runId;controls();message('실제 음원 디코딩 중…');try{await engine.unlock();if(token!==runId)return;starting=false;playing=true;nextTime=engine.context.currentTime+.06;controls();message('반복 재생 중');schedule();timer=setInterval(schedule,25);}catch(e){if(token===runId){halt();message('재생 오류: '+e.message);}}}
+function install(bank){halt();engine.setBank(bank);bankReady=true;for(const s of bank.melody){if(s.level==='medium'&&s.string>=1&&s.string<=12&&Number.isFinite(s.hz))pitches[s.string-1]=s.hz;}$('bank-state').textContent='음원 연결 완료 · 54개';$('bank-help').textContent='국립국악원 실제 녹음 · 강·중·약. 칸 또는 왼쪽 음 이름을 클릭해 보세요.';controls();draw();message('준비 완료');}
+let loadVersion=0;
+$('bank-file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;const v=++loadVersion;try{const bank=JSON.parse(await file.text());if(v===loadVersion)install(bank);}catch(err){$('bank-state').textContent='음원 불러오기 실패';$('bank-help').textContent=err.message;}finally{e.target.value='';}});
+async function loadHosted(){const v=++loadVersion;try{const r=await fetch('./sound-bank.json',{cache:'no-cache'});if(!r.ok)throw Error('미게시');const bank=await r.json();if(v===loadVersion)install(bank);}catch(e){if(v===loadVersion&&!bankReady){$('bank-state').textContent='음원 파일 업로드 필요';$('bank-help').textContent='sound-bank.json을 직접 불러오거나 저장소 루트에 업로드하면 재생할 수 있습니다.';message('격자 편집 가능 · 음원 미연결');}}}
+$('play').onclick=toggle;$('stop').onclick=()=>halt();$('clear').onclick=()=>{state.melody.clear();state.drums.clear();draw();};$('example').onclick=()=>{example();draw();};$('range').onchange=draw;$('bpm').onchange=()=>{$('bpm').value=bpm();};$('mel-volume').oninput=e=>engine.volume('melody',Number(e.target.value)/100);$('drum-volume').oninput=e=>engine.volume('drums',Number(e.target.value)/100);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&(playing||starting))halt();});
+example();draw();controls();loadHosted();
