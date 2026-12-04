@@ -10,7 +10,7 @@ class SampleEngine {
   }
   async unlock(){
     if(!this.bank)throw Error('음원 라이브러리가 필요합니다.');
-    if(!this.context){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('이 브라우저는 Web Audio를 지원하지 않습니다.');this.context=new C();const compressor=this.context.createDynamicsCompressor();compressor.threshold.value=-9;compressor.ratio.value=5;compressor.connect(this.context.destination);this.out={};for(const k of ['melody','drums']){const gain=this.context.createGain();gain.gain.value=this.track[k];gain.connect(compressor);this.out[k]=gain;}}
+    if(!this.context){const C=window.AudioContext||window.webkitAudioContext;if(!C)throw Error('이 브라우저는 Web Audio를 지원하지 않습니다.');this.context=new C();const compressor=this.context.createDynamicsCompressor();compressor.threshold.value=-9;compressor.ratio.value=5;compressor.connect(this.context.destination);this.out={};for(const k of ['melody','drums']){const gain=this.context.createGain();gain.gain.value=mixGain(k,this.track[k]);gain.connect(compressor);this.out[k]=gain;}}
     await this.context.resume();
     if(this.ready)return;
     if(!this.pending){const source=this.bank;const task=Promise.all([...source.melody,...source.drums].map(async s=>{const raw=atob(s.data);const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));return [s.id,await this.context.decodeAudioData(bytes.buffer)];})).then(pairs=>{if(this.bank!==source)throw Error('라이브러리가 변경되었습니다. 다시 시도해 주세요.');this.buffers=new Map(pairs);this.ready=true;}).finally(()=>{if(this.bank===source)this.pending=null;});this.pending=task;}
@@ -28,9 +28,10 @@ class SampleEngine {
       const task=(async()=>{const raw=atob(s.data);const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));const buffer=await this.context.decodeAudioData(bytes.buffer);if(this.bank!==bank||this.extras!==extras)throw Error('음원 라이브러리가 변경되었습니다.');this.buffers.set(id,buffer);})().finally(()=>{if(this.extraPending.get(id)===task)this.extraPending.delete(id);});
       this.extraPending.set(id,task);return task;
     }));
+    for(const id of new Set(ids)){const buffer=this.buffers.get(id);if(buffer)onsetOffset(buffer);}
   }
-  volume(track,value){this.track[track]=value;if(this.out)this.out[track].gain.setTargetAtTime(value,this.context.currentTime,.015);}
-  play(id,track,when,duration=0,volume=1,unit=0,available=Infinity){if(!this.ready)return;const buffer=this.buffers.get(id);if(!buffer)return;const ctx=this.context,at=Math.max(ctx.currentTime,when??ctx.currentTime);for(const slice of eventSlices(id,track,buffer.duration,duration,unit,available))scheduleSlice(ctx,this.out[track],buffer,at,slice,volume,(node,gain)=>{this.voices.add(node);node.onended=()=>{this.voices.delete(node);node.disconnect();gain.disconnect();};});}
+  volume(track,value){this.track[track]=value;if(this.out)this.out[track].gain.setTargetAtTime(mixGain(track,value),this.context.currentTime,.015);}
+  play(id,track,when,duration=0,volume=1,unit=0,available=Infinity){if(!this.ready)return;const buffer=this.buffers.get(id);if(!buffer)return;const ctx=this.context,at=Math.max(ctx.currentTime,when??ctx.currentTime);for(const slice of eventSlices(id,track,buffer,duration,unit,available))scheduleSlice(ctx,this.out[track],buffer,at,slice,volume,(node,gain)=>{this.voices.add(node);node.onended=()=>{this.voices.delete(node);node.disconnect();gain.disconnect();};});}
   stopAll(){for(const node of this.voices){try{node.stop();}catch(e){}}this.voices.clear();}
 }
 window.SampleEngine=SampleEngine;
