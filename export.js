@@ -21,10 +21,10 @@ async function exportWav(){
  exportingWav=true;button.disabled=true;halt();$('phrase-player').pause();feedback.textContent='음원 디코딩 중…';
  try{
   await engine.prepare(seq.flatMap(e=>e.events.map(x=>x.id)));if(engine.bank!==base||engine.extras!==extras)throw Error('음원 라이브러리가 변경되었습니다.');
-  const events=[];let time=0,end=total;for(const e of seq){for(const hit of e.events){const buffer=engine.buffers.get(hit.id);if(!buffer)throw Error('음원 없음: '+hit.id);const length=hit.duration>0?Math.min(hit.duration,buffer.duration):buffer.duration;events.push({...hit,buffer,time,length});end=Math.max(end,time+length);}time+=e.unit;}
+  const events=[];let time=0,end=total;for(const e of seq){for(const hit of e.events){const buffer=engine.buffers.get(hit.id);if(!buffer)throw Error('음원 없음: '+hit.id);for(const slice of eventSlices(hit.id,hit.kind,buffer.duration,hit.duration,e.unit,hit.available)){events.push({...hit,buffer,time,slice});end=Math.max(end,time+slice.delay+slice.length);}}time+=e.unit;}
   const rate=44100,ctx=new Offline(2,Math.max(1,Math.ceil((end+.1)*rate)),rate),comp=ctx.createDynamicsCompressor();comp.threshold.value=-9;comp.ratio.value=5;comp.connect(ctx.destination);
   const outs={};for(const kind of ['melody','drums']){const g=ctx.createGain();g.gain.value=mix[kind];g.connect(comp);outs[kind]=g;}
-  for(const e of events){const node=ctx.createBufferSource(),g=ctx.createGain();node.buffer=e.buffer;g.gain.setValueAtTime(e.volume,e.time);node.connect(g);g.connect(outs[e.kind]);node.start(e.time);if(e.duration>0&&e.duration<e.buffer.duration){const stop=e.time+e.length;g.gain.setValueAtTime(e.volume,Math.max(e.time,stop-.025));g.gain.linearRampToValueAtTime(0,stop);node.stop(stop);}}
+  for(const e of events)scheduleSlice(ctx,outs[e.kind],e.buffer,e.time,e.slice,e.volume);
   feedback.textContent='WAV 렌더링 중…';const rendered=await ctx.startRendering();const blob=wavBlob(rendered);downloadBlob(blob,name);feedback.textContent='WAV 생성 완료 · '+(blob.size/1048576).toFixed(1)+' MB · 44.1 kHz / 16 bit / stereo';
  }catch(e){feedback.textContent='WAV 내보내기 실패: '+e.message;}finally{exportingWav=false;button.disabled=false;}
 }

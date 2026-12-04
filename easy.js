@@ -52,7 +52,7 @@ function stopEasyRhythm(){easyPreviewRun++;clearTimeout(easyPreviewTimer);easyPr
 async function listenEasyRhythm(){
  if(easyRhythmPreview){stopEasyRhythm();return;}if(!bankReady||!state.drums.size){message('먼저 기본 반주를 놓아 주세요.');return;}halt();const token=++easyPreviewRun;easyRhythmPreview=true;$('easy-listen-rhythm').textContent='반주 멈추기';easyControls();
  const hits=[...state.drums].map(([s,n])=>({s,id:sampleId(n)})),unit=subbeatDuration(),length=steps()*unit;
- try{await engine.prepare(hits.map(h=>h.id));if(token!==easyPreviewRun)return;const start=engine.context.currentTime+.06;for(const hit of hits)engine.play(hit.id,'drums',start+hit.s*unit);message('선택 장구 반주 미리듣기');easyPreviewTimer=setTimeout(()=>{if(token===easyPreviewRun){easyRhythmPreview=false;$('easy-listen-rhythm').textContent='장구 반주 듣기';easyControls();}},(length+1)*1000);}catch(e){if(token===easyPreviewRun){stopEasyRhythm();message('반주 듣기 오류: '+e.message);}}
+ try{await engine.prepare(hits.map(h=>h.id));if(token!==easyPreviewRun)return;const start=engine.context.currentTime+.06;for(const hit of hits)engine.play(hit.id,'drums',start+hit.s*unit,0,1,unit,Math.min(steps()-hit.s,...hits.filter(h=>h.s>hit.s).map(h=>h.s-hit.s))*unit);message('선택 장구 반주 미리듣기');easyPreviewTimer=setTimeout(()=>{if(token===easyPreviewRun){easyRhythmPreview=false;$('easy-listen-rhythm').textContent='장구 반주 듣기';easyControls();}},(length+1)*1000);}catch(e){if(token===easyPreviewRun){stopEasyRhythm();message('반주 듣기 오류: '+e.message);}}
 }
 function easyControls(){
  if(!easyReady)return;$('easy-play').disabled=!bankReady||starting||ornamentLoading;$('easy-play').textContent=playing?'Ⅱ 일시정지':'▶ 전체 곡 듣기';$('easy-stop').disabled=!playing&&!starting&&!easyRhythmPreview;
