@@ -43,7 +43,7 @@ function easySetTechnique(tech){
  const note=selectedNote();if(!note||!canUse(note.id,note.level,tech))return;stopEasyRhythm();if(playing||starting)halt();
  state.melody.set(selectedStep,{...note,technique:tech});refreshEditor(true);draw();preview(note.id,'melody',note.level,tech);
 }
-function easyFill(){
+function easyFill(){if(selectedTori!=='free'){toriExample();return;}
  if(state.melody.size&&!confirm('현재 선택한 가야금 선율을 간단한 예시로 바꿀까요? 실행 취소로 복원할 수 있습니다.'))return;
  stopEasyRhythm();halt();state.melody.clear();let pos=0;current[2].forEach((n,i)=>{state.melody.set(pos,{id:'g'+[6,7,8,9,8,7][i%6],level:'medium',technique:'basic',duration:0});pos+=n;});resetSelection();draw();message('간단한 선율을 넣었어요.');
 }
@@ -66,10 +66,10 @@ function renderEasy(){
  const clipSelect=$('easy-clip');clipSelect.replaceChildren(...clips.map((c,i)=>new Option((i+1)+'구간 · '+c.preset[1],String(i))));clipSelect.value=String(activeClip);$('easy-add-clip').disabled=clips.length>=32;
  const melTracks=tracks.filter(t=>t.kind==='melody');$('easy-track').replaceChildren(...melTracks.map(t=>new Option(t.name,t.id)));$('easy-track').value=activeTracks.melody;$('easy-track-label').hidden=melTracks.length===1;
  $('easy-more-tracks').textContent=tracks.length>2?'나머지 트랙도 재생됩니다 · 전문 모드에서 편집':'';
- const used=[...state.melody.values()].map(n=>Number(n.id.slice(1))),ns=[...new Set([6,7,8,9,10,...used])].sort((a,b)=>b-a);
+ const used=[...state.melody.values()].map(n=>Number(n.id.slice(1))),ns=[...new Set([...toriRows([6,7,8,9,10]),...used])].sort((a,b)=>b-a);
  const grid=$('easy-grid');grid.replaceChildren(document.createElement('span'));grid.style.setProperty('--easy-steps',steps());
  for(let i=0;i<current[2].length;i++){const beat=document.createElement('div');beat.className='easy-beat';beat.style.gridColumn='span '+current[2][i];beat.textContent=(i+1)+'박';grid.append(beat);}
- for(const n of ns){const y=yulFor(n,'C'),pitch=document.createElement('button');pitch.type='button';pitch.className='easy-pitch';pitch.textContent=y.name;pitch.title=n+'번 녹음 · '+y.hz.toFixed(1)+' Hz';pitch.disabled=!bankReady;pitch.onclick=()=>{stopEasyRhythm();if(playing||starting)halt();preview('g'+n,'melody','medium');};grid.append(pitch);
+ for(const n of ns){const y=yulFor(n,'C'),pitch=document.createElement('button');pitch.type='button';pitch.className='easy-pitch';const role=toriRole(n);pitch.textContent=role?role[0]+' · '+n+'번':y.name;if(role)pitch.classList.add('tori-pitch');pitch.title=n+'번 녹음 · '+y.hz.toFixed(1)+' Hz'+(role?' · '+role[1]:'');pitch.disabled=!bankReady;pitch.onclick=()=>{stopEasyRhythm();if(playing||starting)halt();preview('g'+n,'melody','medium');};grid.append(pitch);
   for(let s=0;s<steps();s++){const b=beatOf(s),note=state.melody.get(s),active=note?.id==='g'+n,el=document.createElement('button');el.type='button';el.className='easy-cell'+(b.sub===0?' easy-beat-start':'')+(active?' has-note':'')+(active&&selectedStep===s?' easy-selected':'');el.dataset.easyStep=s;el.dataset.easyPitch=n;el.setAttribute('aria-pressed',String(active));el.setAttribute('aria-label',y.name+' '+(b.beat+1)+'박 '+(b.sub+1)+'소박'+(active?' 입력됨':''));el.textContent=active?(TECHNIQUES[note.technique||'basic'].mark||'●'):'';el.onclick=()=>{easySetNote(s,n);grid.querySelector('[data-easy-step="'+s+'"][data-easy-pitch="'+n+'"]')?.focus({preventScroll:true});};grid.append(el);}
  }
  const note=selectedNote();$('easy-note-label').textContent=note?yulFor(Number(note.id.slice(1)),'C').name+' · '+scorePosition(selectedStep)+' · '+TECHNIQUES[note.technique||'basic'].name:'위 격자에서 음을 선택하세요.';

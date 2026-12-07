@@ -4,9 +4,9 @@ let past=[],future=[],lastSnapshot=null,lastKey='',restoringProject=false,storag
 const HISTORY_LIMIT=60;
 function snapshot(){
  syncClip();
- return {format:'jeonggan-studio',version:2,title:$('project-title').value.trim().slice(0,80)||'나의 국악 곡',tracks:tracks.map(t=>({...t})),clips:clips.map(c=>({id:c.id,preset:c.preset[0],variant:c.variant,tempo:c.tempo,notes:[...c.notes].map(([id,map])=>[id,[...map].sort((a,b)=>a[0]-b[0]).map(([s,n])=>[s,n.id.startsWith('g')?{id:n.id,level:n.level,technique:n.technique||'basic',duration:n.duration||0}:{id:n.id,level:n.level}])])})),activeClip,activeTracks:{...activeTracks},nextClip,nextTrack,mix:{melody:Number($('mel-volume').value)/100,drums:Number($('drum-volume').value)/100},view:{reference:$('score-reference').value,label:$('score-label').value,direction:$('score-direction').value,mode:$('score-view').value,range:$('range').value}};
+ return {format:'jeonggan-studio',version:2,tori:selectedTori,title:$('project-title').value.trim().slice(0,80)||'나의 국악 곡',tracks:tracks.map(t=>({...t})),clips:clips.map(c=>({id:c.id,preset:c.preset[0],variant:c.variant,tempo:c.tempo,notes:[...c.notes].map(([id,map])=>[id,[...map].sort((a,b)=>a[0]-b[0]).map(([s,n])=>[s,n.id.startsWith('g')?{id:n.id,level:n.level,technique:n.technique||'basic',duration:n.duration||0}:{id:n.id,level:n.level}])])})),activeClip,activeTracks:{...activeTracks},nextClip,nextTrack,mix:{melody:Number($('mel-volume').value)/100,drums:Number($('drum-volume').value)/100},view:{reference:$('score-reference').value,label:$('score-label').value,direction:$('score-direction').value,mode:$('score-view').value,range:$('range').value}};
 }
-function historyKey(obj){return JSON.stringify([obj.title,obj.tracks,obj.clips,obj.mix]);}
+function historyKey(obj){return JSON.stringify([obj.title,obj.tracks,obj.clips,obj.mix,obj.tori||'free']);}
 function historyControls(){$('undo').disabled=!past.length;$('redo').disabled=!future.length;}
 function saveDraft(){
  if(!projectReady||!clips.length||restoringProject)return;
@@ -50,7 +50,7 @@ function checkProject(obj){
 function applySnapshot(obj){
  const v=checkProject(obj);halt();restoringProject=true;projectReady=false;
  try{
-  tracks.splice(0,tracks.length,...v.tracks);clips=v.clips;activeClip=Math.max(0,Math.min(clips.length-1,Number.isInteger(obj.activeClip)?obj.activeClip:0));
+  selectedTori=validTori(obj.tori);tracks.splice(0,tracks.length,...v.tracks);clips=v.clips;activeClip=Math.max(0,Math.min(clips.length-1,Number.isInteger(obj.activeClip)?obj.activeClip:0));
   for(const kind of ['melody','drums'])activeTracks[kind]=tracks.find(t=>t.id===obj.activeTracks?.[kind]&&t.kind===kind)?.id||tracks.find(t=>t.kind===kind).id;
   nextClip=Math.max(1,...clips.map(c=>Number(c.id.slice(1))+1));nextTrack=Math.max(2,...tracks.map(t=>Number(t.id.slice(1))+1));
   $('project-title').value=typeof obj.title==='string'?(obj.title.trim().slice(0,80)||'나의 국악 곡'):'나의 국악 곡';
