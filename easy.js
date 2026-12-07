@@ -33,9 +33,10 @@ function easyAddClip(){
  current[6].split(' ').forEach((t,s)=>{if(t!=='.')drum.set(s,{id:'j'+t[0],level:t.includes('!')?'strong':'medium'});});
  clips.splice(activeClip+1,0,c);switchClip(activeClip+1);message('새 구간을 추가했어요. 장단을 바꿔 보세요.');
 }
-function easySetNote(s,n){
+function easySetNote(s,n,selectOnly=false){
  stopEasyRhythm();if(playing||starting)halt();
  const id='g'+n,old=state.melody.get(s);
+ if(old?.id===id&&!selectOnly){state.melody.delete(s);if(selectedStep===s)resetSelection();if(scoreCursor?.track==='melody'&&scoreCursor.step===s)scoreCursor=null;draw();return;}
  if(old?.id!==id)state.melody.set(s,{id,level:old?.level||'medium',duration:old?.duration||0,technique:old?.technique&&canUse(id,old.level,old.technique)?old.technique:'basic'});
  selectMelody(s);draw();const note=state.melody.get(s);preview(note.id,'melody',note.level,note.technique||'basic');
 }
@@ -70,7 +71,7 @@ function renderEasy(){
  const grid=$('easy-grid');grid.replaceChildren(document.createElement('span'));grid.style.setProperty('--easy-steps',steps());
  for(let i=0;i<current[2].length;i++){const beat=document.createElement('div');beat.className='easy-beat';beat.style.gridColumn='span '+current[2][i];beat.textContent=(i+1)+'박';grid.append(beat);}
  for(const n of ns){const y=yulFor(n,'C'),pitch=document.createElement('button');pitch.type='button';pitch.className='easy-pitch';const role=toriRole(n);pitch.textContent=role?role[0]+' · '+n+'번':y.name;if(role)pitch.classList.add('tori-pitch');pitch.title=n+'번 녹음 · '+y.hz.toFixed(1)+' Hz'+(role?' · '+role[1]:'');pitch.disabled=!bankReady;pitch.onclick=()=>{stopEasyRhythm();if(playing||starting)halt();preview('g'+n,'melody','medium');};grid.append(pitch);
-  for(let s=0;s<steps();s++){const b=beatOf(s),note=state.melody.get(s),active=note?.id==='g'+n,el=document.createElement('button');el.type='button';el.className='easy-cell'+(b.sub===0?' easy-beat-start':'')+(active?' has-note':'')+(active&&selectedStep===s?' easy-selected':'');el.dataset.easyStep=s;el.dataset.easyPitch=n;el.setAttribute('aria-pressed',String(active));el.setAttribute('aria-label',y.name+' '+(b.beat+1)+'박 '+(b.sub+1)+'소박'+(active?' 입력됨':''));el.textContent=active?(TECHNIQUES[note.technique||'basic'].mark||'●'):'';el.onclick=()=>{easySetNote(s,n);grid.querySelector('[data-easy-step="'+s+'"][data-easy-pitch="'+n+'"]')?.focus({preventScroll:true});};grid.append(el);}
+  for(let s=0;s<steps();s++){const b=beatOf(s),note=state.melody.get(s),active=note?.id==='g'+n,el=document.createElement('button');el.type='button';el.className='easy-cell'+(b.sub===0?' easy-beat-start':'')+(active?' has-note':'')+(active&&selectedStep===s?' easy-selected':'');el.dataset.easyStep=s;el.dataset.easyPitch=n;el.setAttribute('aria-pressed',String(active));el.setAttribute('aria-label',y.name+' '+(b.beat+1)+'박 '+(b.sub+1)+'소박'+(active?' 입력됨':''));el.textContent=active?(TECHNIQUES[note.technique||'basic'].mark||'●'):'';el.title=active?'클릭: 삭제 · Shift+클릭: 선택':'클릭: 입력';el.onclick=event=>{easySetNote(s,n,event.shiftKey);grid.querySelector('[data-easy-step="'+s+'"][data-easy-pitch="'+n+'"]')?.focus({preventScroll:true});};grid.append(el);}
  }
  const note=selectedNote();$('easy-note-label').textContent=note?yulFor(Number(note.id.slice(1)),'C').name+' · '+scorePosition(selectedStep)+' · '+TECHNIQUES[note.technique||'basic'].name:'위 격자에서 음을 선택하세요.';
  $('easy-techniques').replaceChildren(...EASY_TECHS.map(([tech,label,desc])=>easyButton(label,desc,!!note&&(note.technique||'basic')===tech,()=>easySetTechnique(tech),!note||!canUse(note.id,note.level,tech))));
